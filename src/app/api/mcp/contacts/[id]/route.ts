@@ -12,6 +12,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     where: { id },
     include: {
       company: true,
+      additionalRepresentatives: { include: { representative: { include: { company: true } } } },
+      additionalWriterClients: { include: { writer: { select: { id: true, name: true } } } },
       agent: { select: { id: true, name: true, email: true } },
       manager: { select: { id: true, name: true, email: true } },
       representedWriters: { select: { id: true, name: true, type: true } },

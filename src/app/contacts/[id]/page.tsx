@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { prisma } from '@/lib/db'
+import RepresentationCard from './RepresentationCard'
 import CanadianToggle from './CanadianToggle'
 import WriterTierSelect from './WriterTierSelect'
 import DeleteContactButton from './DeleteContactButton'
@@ -95,8 +96,10 @@ export default async function ContactDetailPage({
     where: { id },
     include: {
       company: true,
-      agent: true,
-      manager: true,
+      additionalRepresentatives: { include: { representative: { include: { company: true } } }, orderBy: { createdAt: 'asc' } },
+      additionalWriterClients: { include: { writer: true } },
+      agent: { include: { company: true } },
+      manager: { include: { company: true } },
       representedWriters: {
         include: { company: true }
       },
@@ -151,6 +154,19 @@ export default async function ContactDetailPage({
     notFound()
   }
 
+  const agents = Array.from(new Map([
+    ...(contact.agent ? [contact.agent] : []),
+    ...contact.additionalRepresentatives.filter(link => link.role === 'AGENT').map(link => ({ ...link.representative, representationNotes: link.notes })),
+  ].map(rep => [rep.id, rep])).values())
+  const managers = Array.from(new Map([
+    ...(contact.manager ? [contact.manager] : []),
+    ...contact.additionalRepresentatives.filter(link => link.role === 'MANAGER').map(link => ({ ...link.representative, representationNotes: link.notes })),
+  ].map(rep => [rep.id, rep])).values())
+  const representedWriters = Array.from(new Map([
+    ...contact.representedWriters, ...contact.managedWriters,
+    ...contact.additionalWriterClients.map(link => link.writer),
+  ].map(writer => [writer.id, writer])).values()).sort((a, b) => a.name.localeCompare(b.name))
+
   contact.agreementContacts = await Promise.all(
     contact.agreementContacts.map(async (entry) => ({
       ...entry,
@@ -164,7 +180,7 @@ export default async function ContactDetailPage({
   )
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       {/* Back link */}
       <div className="mb-6">
         <Link href="/contacts" className="text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1">
@@ -176,15 +192,15 @@ export default async function ContactDetailPage({
       </div>
 
       {/* Header */}
-      <div className="flex items-start gap-6 mb-8">
+      <div className="flex flex-wrap items-start gap-4 sm:gap-6 mb-8">
         <div className="w-20 h-20 bg-slate-200 rounded-full flex items-center justify-center flex-shrink-0">
           <span className="text-3xl font-bold text-slate-500">
             {contact.name.charAt(0).toUpperCase()}
           </span>
         </div>
-        <div className="flex-1">
-          <div className="flex items-center gap-3 mb-2">
-            <h1 className="text-3xl font-bold text-slate-900">{contact.name}</h1>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-3 mb-2">
+            <h1 className="break-words text-2xl sm:text-3xl font-bold text-slate-900">{contact.name}</h1>
             {contact.isCanadian && (
               <span className="text-2xl" title="Canadian">🇨🇦</span>
             )}
@@ -207,7 +223,7 @@ export default async function ContactDetailPage({
             </span>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {contact.imdbUrl && (
             <a
               href={contact.imdbUrl}
@@ -237,7 +253,7 @@ export default async function ContactDetailPage({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main Info Column */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="min-w-0 lg:col-span-2 space-y-6">
           {/* Contact Details Card */}
           <div className="bg-white rounded-xl shadow-[0_1px_3px_rgba(16,24,40,0.06)] p-6">
             <h2 className="text-lg font-semibold text-slate-900 mb-4">Details</h2>
@@ -304,26 +320,6 @@ export default async function ContactDetailPage({
                   <dd className="text-slate-900">{contact.agentVibe}</dd>
                 </div>
               )}
-              {contact.agent && (
-                <div>
-                  <dt className="text-sm text-slate-500">Agent</dt>
-                  <dd>
-                    <Link href={`/contacts/${contact.agent.id}`} className="text-[#2563EB] hover:text-[#1D4ED8]">
-                      {contact.agent.name}
-                    </Link>
-                  </dd>
-                </div>
-              )}
-              {contact.manager && (
-                <div>
-                  <dt className="text-sm text-slate-500">Manager</dt>
-                  <dd>
-                    <Link href={`/contacts/${contact.manager.id}`} className="text-[#2563EB] hover:text-[#1D4ED8]">
-                      {contact.manager.name}
-                    </Link>
-                  </dd>
-                </div>
-              )}
             </dl>
             {contact.notes && (
               <div className="mt-4 pt-4 border-t">
@@ -334,6 +330,8 @@ export default async function ContactDetailPage({
               </div>
             )}
           </div>
+
+          {contact.type === 'WRITER' && <RepresentationCard writerId={contact.id} agents={agents} managers={managers} />}
 
           {/* Follow-up Items */}
           <ContactFollowUps
@@ -616,13 +614,14 @@ export default async function ContactDetailPage({
         {/* Sidebar */}
         <div className="space-y-6">
           {/* Represented Writers (for agents) */}
-          {contact.type === 'AGENT' && contact.representedWriters.length > 0 && (
+          {(contact.type === 'AGENT' || contact.type === 'MANAGER') && (
             <div className="bg-white rounded-xl shadow-[0_1px_3px_rgba(16,24,40,0.06)] p-6">
               <h2 className="text-lg font-semibold text-slate-900 mb-4">
-                Writers Represented ({contact.representedWriters.length})
+                Writers Represented ({representedWriters.length})
               </h2>
               <div className="space-y-2">
-                {contact.representedWriters.map((writer) => (
+                {representedWriters.length === 0 && <p className="text-sm text-slate-500">No writers linked yet. Add this contact from a writer’s Representation card.</p>}
+                {representedWriters.map((writer) => (
                   <Link
                     key={writer.id}
                     href={`/contacts/${writer.id}`}

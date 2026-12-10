@@ -249,13 +249,16 @@ export default function NewContactPage() {
         body: JSON.stringify(submitData),
       })
       
-      if (!res.ok) throw new Error('Failed to create contact')
+      if (!res.ok) {
+        const error = await res.json()
+        throw new Error(error.error || 'Failed to create contact')
+      }
       
       const contact = await res.json()
       router.push(`/contacts/${contact.id}`)
     } catch (error) {
       console.error('Error creating contact:', error)
-      alert('Failed to create contact')
+      alert(error instanceof Error ? error.message : 'Failed to create contact')
     } finally {
       setSaving(false)
     }

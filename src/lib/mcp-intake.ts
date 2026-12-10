@@ -1,4 +1,5 @@
 import { MaterialType, Prisma, ProjectOrigin, ProjectStatus, ContactType, CompanyType } from '@prisma/client'
+import { prepareRepresentationUpdate } from '@/lib/contact-representation'
 import { prisma } from '@/lib/db'
 import { logMcpActivity } from '@/lib/mcp-activity'
 import type { McpActor } from '@/lib/mcp-auth'
@@ -222,14 +223,19 @@ export async function linkWriterAgent(actor: McpActor, input: { writerId: unknow
   const managerId = cleanString(input.managerId)
   if (!agentId && !managerId) throw new Error('agentId or managerId is required')
 
-  const writer = await prisma.contact.update({
-    where: { id: writerId },
-    data: { ...(agentId ? { agentId } : {}), ...(managerId ? { managerId } : {}) },
-    include: {
-      agent: { select: { id: true, name: true, type: true } },
-      manager: { select: { id: true, name: true, type: true } },
-    },
-  })
+  const writer = await prisma.$transaction(async tx => {
+    const current = await tx.contact.findUnique({ where: { id: writerId } })
+    if (!current || current.type !== 'WRITER') throw new Error('Writer not found')
+    const data = { ...(agentId ? { agentId } : {}), ...(managerId ? { managerId } : {}) }
+    Object.assign(data, await prepareRepresentationUpdate(tx, current, data))
+    return tx.contact.update({
+      where: { id: writerId }, data,
+      include: {
+        agent: { select: { id: true, name: true, type: true } },
+        manager: { select: { id: true, name: true, type: true } },
+      },
+    })
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
   await logMcpActivity({ actor, action: 'linked', entityType: 'contact', entityId: writer.id, entityName: writer.name, tool: 'link_writer_agent', changes: input })
   return writer
 }

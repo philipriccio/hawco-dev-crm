@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-import { ContactType, WriterLevel, WriterTier } from '@prisma/client'
+import { ContactType, WriterLevel, WriterTier, Prisma } from '@prisma/client'
+import { resolveRepresentation, representationFailure, RepresentationError } from '@/lib/contact-representation'
 import { logActivity } from '@/lib/activity'
 import { requireApiAuth, isAuthResponse } from '@/lib/api-auth'
 
@@ -54,68 +55,41 @@ export async function POST(request: NextRequest) {
       ])
     )
 
-    // Handle nested agent creation for writers
-    let agentId = cleanData.agentId as string | null
-    
-    // If new agent data is provided, create the agent first
-    if (cleanData.newAgent && (cleanData.newAgent as { name?: string }).name) {
-      const newAgent = await prisma.contact.create({
+    if (!cleanData.name || typeof cleanData.name !== 'string' || !Object.values(ContactType).includes(cleanData.type as ContactType)) {
+      throw new RepresentationError('A contact name and valid type are required')
+    }
+    const contact = await prisma.$transaction(async (tx) => {
+      const links = await resolveRepresentation(tx, cleanData, cleanData.type as string)
+      return tx.contact.create({
         data: {
-          type: 'AGENT',
-          name: (cleanData.newAgent as { name: string }).name,
-          email: (cleanData.newAgent as { email?: string }).email || null,
-          phone: (cleanData.newAgent as { phone?: string }).phone || null,
-          agentVibe: (cleanData.newAgent as { company?: string }).company || null,
+          type: cleanData.type as ContactType,
+          name: cleanData.name as string,
+          email: cleanData.email as string | null,
+          phone: cleanData.phone as string | null,
+          imdbUrl: cleanData.imdbUrl as string | null,
+          notes: cleanData.notes as string | null,
+          agentId: links.agentId,
+          managerId: links.managerId,
+          companyId: cleanData.companyId as string | null,
+          // Writer fields
+          writerLevel: cleanData.writerLevel as WriterLevel | null,
+          writerTier: cleanData.type === 'WRITER'
+            ? ((cleanData.writerTier as WriterTier | null) || 'CONSIDER_WORKING_WITH')
+            : null,
+          writerGenres: cleanData.writerGenres as string | null,
+          writerVoice: cleanData.writerVoice as string | null,
+          citizenship: cleanData.citizenship as string | null,
+          isCanadian: (cleanData.isCanadian as boolean) || false,
+          unionMembership: cleanData.unionMembership as string | null,
+          // Agent/Manager fields
+          agentVibe: cleanData.agentVibe as string | null,
+          // Network exec fields
+          execTitle: cleanData.execTitle as string | null,
+          execRole: cleanData.execRole as string | null,
         },
       })
-      agentId = newAgent.id
-    }
 
-    // Handle nested manager creation for writers
-    let managerId = cleanData.managerId as string | null
-    
-    // If new manager data is provided, create the manager first
-    if (cleanData.newManager && (cleanData.newManager as { name?: string }).name) {
-      const newManager = await prisma.contact.create({
-        data: {
-          type: 'MANAGER',
-          name: (cleanData.newManager as { name: string }).name,
-          email: (cleanData.newManager as { email?: string }).email || null,
-          phone: (cleanData.newManager as { phone?: string }).phone || null,
-          agentVibe: (cleanData.newManager as { company?: string }).company || null,
-        },
-      })
-      managerId = newManager.id
-    }
-
-    const contact = await prisma.contact.create({
-      data: {
-        type: cleanData.type as ContactType,
-        name: cleanData.name as string,
-        email: cleanData.email as string | null,
-        phone: cleanData.phone as string | null,
-        imdbUrl: cleanData.imdbUrl as string | null,
-        notes: cleanData.notes as string | null,
-        agentId: agentId,
-        managerId: managerId,
-        companyId: cleanData.companyId as string | null,
-        // Writer fields
-        writerLevel: cleanData.writerLevel as WriterLevel | null,
-        writerTier: cleanData.type === 'WRITER'
-          ? ((cleanData.writerTier as WriterTier | null) || 'CONSIDER_WORKING_WITH')
-          : null,
-        writerGenres: cleanData.writerGenres as string | null,
-        writerVoice: cleanData.writerVoice as string | null,
-        citizenship: cleanData.citizenship as string | null,
-        isCanadian: (cleanData.isCanadian as boolean) || false,
-        unionMembership: cleanData.unionMembership as string | null,
-        // Agent/Manager fields
-        agentVibe: cleanData.agentVibe as string | null,
-        // Network exec fields
-        execTitle: cleanData.execTitle as string | null,
-        execRole: cleanData.execRole as string | null,
-      },
-    })
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
 
     // Log activity
     await logActivity({
@@ -127,6 +101,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(contact)
   } catch (error) {
+    const failure = representationFailure(error)
+    if (failure) return NextResponse.json({ error: failure.error }, { status: failure.status })
     console.error('Error creating contact:', error)
     return NextResponse.json(
       { error: 'Failed to create contact' },

@@ -94,6 +94,9 @@ model Contact {
   companyId String?
   company   Company? @relation(fields: [companyId], references: [id])
 
+  additionalRepresentatives ContactRepresentation[] @relation("WriterRepresentatives")
+  additionalWriterClients ContactRepresentation[] @relation("RepresentativeWriters")
+
   // A contact can represent writers (if they're an agent)
   representedWriters Contact[] @relation("AgentWriter")
   agent              Contact?  @relation("AgentWriter", fields: [agentId], references: [id])
@@ -135,6 +138,21 @@ model Contact {
   @@index([writerTier])
   @@index([name])
   @@index([companyId])
+}
+
+// Additional representatives; legacy agentId/managerId remain the optional primary links.
+model ContactRepresentation {
+  id String @id @default(cuid())
+  writerId String
+  representativeId String
+  role ContactType
+  notes String? @db.Text
+  createdAt DateTime @default(now())
+  writer Contact @relation("WriterRepresentatives", fields: [writerId], references: [id], onDelete: Cascade)
+  representative Contact @relation("RepresentativeWriters", fields: [representativeId], references: [id], onDelete: Cascade)
+
+  @@unique([writerId, representativeId, role])
+  @@index([representativeId])
 }
 
 enum ContactType {

@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
+import { prepareRepresentationUpdate, representationFailure, RepresentationError } from '@/lib/contact-representation'
 import { prisma } from '@/lib/db'
 import { logActivity, calculateChanges } from '@/lib/activity'
 import { requireApiAuth, isAuthResponse } from '@/lib/api-auth'
@@ -18,6 +20,7 @@ export async function GET(
         agent: true,
         manager: true,
         company: true,
+        additionalRepresentatives: { include: { representative: { include: { company: true } } } },
       },
     })
 
@@ -74,21 +77,27 @@ export async function PATCH(
       updateData.writerTier = 'CONSIDER_WORKING_WITH'
     }
 
-    if (Object.keys(updateData).length === 0) {
+    if (Object.keys(updateData).length === 0 && !body.newAgent && !body.newManager) {
       return NextResponse.json(
         { error: 'No valid fields to update' },
         { status: 400 }
       )
     }
 
-    const contact = await prisma.contact.update({
-      where: { id },
-      data: updateData,
-      include: {
-        agent: true,
-        manager: true,
-      },
-    })
+    const contact = await prisma.$transaction(async (tx) => {
+      const current = await tx.contact.findUnique({ where: { id } })
+      if (!current) throw new RepresentationError('Contact not found', 404)
+      Object.assign(updateData, await prepareRepresentationUpdate(tx, current, { ...body, ...updateData }))
+      return tx.contact.update({
+        where: { id },
+        data: updateData,
+        include: {
+          agent: true,
+          manager: true,
+        },
+      })
+
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
 
     // Log activity with changes
     const changes = calculateChanges(
@@ -105,6 +114,8 @@ export async function PATCH(
 
     return NextResponse.json(contact)
   } catch (error) {
+    const failure = representationFailure(error)
+    if (failure) return NextResponse.json({ error: failure.error }, { status: failure.status })
     console.error('Error updating contact:', error)
     return NextResponse.json(
       { error: 'Failed to update contact' },

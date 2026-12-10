@@ -1,5 +1,6 @@
 import { hasClassificationFields } from '@/lib/classification/domain'
 import { ContactType, CompanyType, MaterialType, Prisma, ProjectOrigin, ProjectStatus, UserRole, WriterLevel, WriterTier } from '@prisma/client'
+import { prepareRepresentationUpdate, resolveRepresentation } from '@/lib/contact-representation'
 import { prisma } from '@/lib/db'
 import { calculateChanges } from '@/lib/activity'
 import { logMcpActivity } from '@/lib/mcp-activity'
@@ -55,7 +56,10 @@ export async function createMcpContact(actor: McpActor, body: JsonBody) {
     managerId: clean(body.managerId) as string | null,
     companyId: clean(body.companyId) as string | null,
   }
-  const contact = await prisma.contact.create({ data, include: { company: true, agent: true, manager: true } })
+  const contact = await prisma.$transaction(async tx => {
+    Object.assign(data, await resolveRepresentation(tx, data, contactType))
+    return tx.contact.create({ data, include: { company: true, agent: true, manager: true } })
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
   await logMcpActivity({ actor, action: 'created', entityType: 'contact', entityId: contact.id, entityName: contact.name, tool: 'create_contact', changes: data })
   return contact
 }
@@ -71,7 +75,12 @@ export async function updateMcpContact(actor: McpActor, id: string, body: JsonBo
   if (data.type && data.type !== 'WRITER') data.writerTier = null
   if (data.type === 'WRITER' && !data.writerTier && !existing.writerTier) data.writerTier = 'CONSIDER_WORKING_WITH'
   if (!Object.keys(data).length) throw new Error('no valid fields to update')
-  const contact = await prisma.contact.update({ where: { id }, data, include: { company: true, agent: true, manager: true } })
+  const contact = await prisma.$transaction(async tx => {
+    const current = await tx.contact.findUnique({ where: { id } })
+    if (!current) throw new Error('contact not found')
+    Object.assign(data, await prepareRepresentationUpdate(tx, current, data))
+    return tx.contact.update({ where: { id }, data, include: { company: true, agent: true, manager: true } })
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
   await logMcpActivity({ actor, action: 'updated', entityType: 'contact', entityId: id, entityName: contact.name, tool: 'update_contact', changes: calculateChanges(existing as unknown as Record<string, unknown>, data) })
   return contact
 }

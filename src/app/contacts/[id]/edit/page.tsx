@@ -224,11 +224,12 @@ export default function EditContactPage() {
       if (res.ok) {
         router.push(`/contacts/${id}`)
       } else {
-        throw new Error('Failed to update')
+        const data = await res.json()
+        throw new Error(data.error || 'Failed to update')
       }
     } catch (error) {
       console.error('Error updating contact:', error)
-      alert('Failed to update contact')
+      alert(error instanceof Error ? error.message : 'Failed to update contact')
     } finally {
       setSaving(false)
     }
@@ -342,7 +343,8 @@ export default function EditContactPage() {
         {/* Writer-specific: Agent & Manager */}
         {formData.type === 'WRITER' && (
           <div className="border-t pt-6 space-y-4">
-            <h3 className="text-sm font-semibold text-slate-900">Representation</h3>
+            <h3 className="text-sm font-semibold text-slate-900">Primary representation (optional)</h3>
+            <p className="text-sm text-slate-500">These fields set the primary contacts. Additional representatives are preserved. To add, create, or unlink any representative, use the <Link href={`/contacts/${id}`} className="text-blue-600 hover:underline">writer’s Representation card</Link>.</p>
             
             {/* Agent */}
             <div className="relative" ref={agentDropdownRef}>
