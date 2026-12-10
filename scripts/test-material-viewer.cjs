@@ -73,6 +73,7 @@ const ctx = {params:Promise.resolve({id:'id'})}
     '@/lib/auth':{getSession:async()=>authorized?{id:'test'}:null},
     'next/navigation':{redirect:()=>{throw Error('redirect')},notFound:()=>{throw Error('not found')}},
     '@/components/PdfMaterialPreview':{PdfMaterialPreview:()=>null},
+    '@/components/MaterialReader':{MaterialReader:({children})=>children},
     '@/lib/material-preview':{...helpers,readMaterialPreview:async()=>Buffer.from(doc)},
   }).default
   material={filename:'script.docx',title:'Shallow',fileUrl:'private-file'}
