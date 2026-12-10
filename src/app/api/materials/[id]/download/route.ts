@@ -30,11 +30,12 @@ export async function GET(
 
     const accessUrl = await getUploadedFileAccessUrl(
       material.fileUrl,
-      material.filename || material.title
+      material.filename || material.title,
+      'attachment'
     )
 
     if (accessUrl.startsWith('/api/files/')) return new NextResponse(null, { status: 307, headers: { Location: accessUrl, 'Cache-Control': 'private, no-store' } })
-    return NextResponse.redirect(new URL(accessUrl, request.url))
+    return NextResponse.redirect(new URL(accessUrl, request.url), { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     console.error('Error creating material download URL:', error)
     return NextResponse.json(

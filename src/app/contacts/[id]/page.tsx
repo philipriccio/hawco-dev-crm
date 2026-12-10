@@ -511,7 +511,7 @@ export default async function ContactDetailPage({
                     </div>
                     {material.fileUrl && (
                       <a
-                        href={`/api/materials/${material.id}/download`}
+                        href={`/materials/${material.id}/view`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="px-3 py-1 bg-purple-200 text-purple-700 rounded-lg text-sm hover:bg-purple-300"
@@ -551,7 +551,7 @@ export default async function ContactDetailPage({
                     </div>
                     {material.fileUrl && (
                       <a
-                        href={`/api/materials/${material.id}/download`}
+                        href={`/materials/${material.id}/view`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="px-3 py-1 bg-slate-200 text-slate-700 rounded-lg text-sm hover:bg-slate-300"

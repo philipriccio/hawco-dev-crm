@@ -167,11 +167,11 @@ function testMaterialDownloadContracts() {
   assert(downloadRoute.includes('getUploadedFileAccessUrl'), 'Material download route should issue an access URL')
   assert(storage.includes('@aws-sdk/s3-request-presigner'), 'Spaces objects should be opened through signed URLs')
   assert(storage.includes('GetObjectCommand'), 'Spaces access should sign GetObject requests')
-  assert(projectDetailClient.includes('/api/materials/${material.id}/download'), 'Project detail material links should use the authenticated download route')
-  assert(coverageDetailClient.includes('/api/materials/${coverage.script.id}/download'), 'Coverage script links should use the authenticated download route')
-  assert(materialsPage.includes('/api/materials/${material.id}/download'), 'Materials list view links should use the authenticated download route')
-  assert(contactMaterials.includes('/api/materials/${material.id}/download'), 'Contact material component links should use the authenticated download route')
-  assert(contactDetailPage.includes('/api/materials/${material.id}/download'), 'Contact detail material links should use the authenticated download route')
+  assert(projectDetailClient.includes('/materials/${material.id}/view'), 'Project detail material links should use the authenticated viewer')
+  assert(coverageDetailClient.includes('/materials/${coverage.script.id}/view'), 'Coverage script links should use the authenticated viewer')
+  assert(materialsPage.includes('/materials/${material.id}/view'), 'Materials list view links should use the authenticated viewer')
+  assert(contactMaterials.includes('/materials/${material.id}/view'), 'Contact material component links should use the authenticated viewer')
+  assert(contactDetailPage.includes('/materials/${material.id}/view'), 'Contact detail material links should use the authenticated viewer')
 }
 
 function testCoverageScriptLinkCleanupContract() {

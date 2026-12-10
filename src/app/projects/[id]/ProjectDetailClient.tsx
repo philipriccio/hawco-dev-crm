@@ -1514,7 +1514,7 @@ export default function ProjectDetailPage({
                     className="flex flex-wrap items-stretch gap-2 min-w-0"
                   >
                     <a
-                      href={`/api/materials/${material.id}/download`}
+                      href={`/materials/${material.id}/view`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex-1 min-w-0 flex items-center gap-3 p-3 rounded-lg bg-white/50 hover:bg-white hover:shadow-[0_1px_3px_rgba(16,24,40,0.06)] transition-all border border-transparent hover:border-[#E4E7EC] group overflow-hidden"
@@ -1528,7 +1528,7 @@ export default function ProjectDetailPage({
                         <p className="text-[10px] text-slate-400 truncate">{material.filename}</p>
                       </div>
                       <svg className="w-4 h-4 text-slate-400 group-hover:text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 3h7v7m0-7L10 14M7 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-2" />
                       </svg>
                     </a>
                     <TriageActions refreshOnSave materialId={material.id} readState={material.readState} />

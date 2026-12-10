@@ -376,7 +376,7 @@ export default async function DashboardPage({
     hasProject: !!material.project,
     projectStatus: material.project?.status || 'SUBMITTED',
     sourceActionLabel: materialSourceLabel(material.fileUrl),
-    sourceHref: `/api/materials/${material.id}/download`,
+    sourceHref: `/materials/${material.id}/view`,
   }))
   const unreadPitchDeckDashboardRows = unreadPitchDeckRows.map(({ material, age, priority }) => ({
     websiteUnsolicited: isWebsiteUnsolicited(material),
@@ -394,7 +394,7 @@ export default async function DashboardPage({
     hasProject: !!material.project,
     projectStatus: material.project?.status || 'SUBMITTED',
     sourceActionLabel: materialSourceLabel(material.fileUrl),
-    sourceHref: `/api/materials/${material.id}/download`,
+    sourceHref: `/materials/${material.id}/view`,
   }))
 
   // Partition the already-sorted script results so priorities and today's pick stay global.

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { readFile } from 'fs/promises'
 import { resolve, sep, extname } from 'path'
+import { contentDispositionFilename } from '@/lib/file-storage'
 import { requireApiAuth, isAuthResponse } from '@/lib/api-auth'
 
 // Development documents never live in Next's unauthenticated public directory.
@@ -16,7 +17,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   try {
     const data = await readFile(path)
     const types: Record<string, string> = { '.pdf': 'application/pdf', '.txt': 'text/plain', '.doc': 'application/msword', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }
-    return new NextResponse(data, { headers: { 'Content-Type': types[extname(path).toLowerCase()] || 'application/octet-stream', 'Content-Disposition': `inline; filename="${key.at(-1)}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } })
+    return new NextResponse(data, { headers: { 'Content-Type': types[extname(path).toLowerCase()] || 'application/octet-stream', 'Content-Disposition': contentDispositionFilename(key.at(-1)!, _request.nextUrl.searchParams.get('download') === '1' ? 'attachment' : 'inline'), 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } })
   } catch {
     return NextResponse.json({ error: 'Document not found. Keep the source reference and upload the file again.' }, { status: 404 })
   }

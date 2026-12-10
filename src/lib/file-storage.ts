@@ -32,9 +32,9 @@ function publicSpacesUrl(key: string): string {
   return `https://${bucket}.${endpoint}/${key}`
 }
 
-function contentDispositionFilename(filename: string): string {
+export function contentDispositionFilename(filename: string, disposition: 'inline' | 'attachment' = 'inline'): string {
   const fallback = filename.replace(/[^a-zA-Z0-9._-]/g, '_')
-  return `inline; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`
+  return `${disposition}; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`
 }
 
 export function getSpacesKeyFromUrl(fileUrl: string): string | null {
@@ -62,10 +62,14 @@ export function getSpacesKeyFromUrl(fileUrl: string): string | null {
 
 export async function getUploadedFileAccessUrl(
   fileUrl: string,
-  filename?: string | null
+  filename?: string | null,
+  disposition: 'inline' | 'attachment' = 'inline'
 ): Promise<string> {
   const key = getSpacesKeyFromUrl(fileUrl)
-  if (!key) return fileUrl
+  if (!key) {
+    if (fileUrl.startsWith('/api/files/') && disposition === 'attachment') return `${fileUrl}?download=1`
+    return fileUrl
+  }
 
   const client = getS3Client()
   if (!client) return fileUrl
@@ -76,7 +80,7 @@ export async function getUploadedFileAccessUrl(
       Bucket: process.env.SPACES_BUCKET!,
       Key: key,
       ResponseContentDisposition: filename
-        ? contentDispositionFilename(filename)
+        ? contentDispositionFilename(filename, disposition)
         : undefined,
     }),
     { expiresIn: 60 * 10 }
