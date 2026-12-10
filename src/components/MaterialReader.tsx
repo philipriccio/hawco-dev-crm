@@ -38,14 +38,14 @@ export function MaterialReader({ children }: { children: ReactNode }) {
     }
   }
 
-  return <div ref={reader} className={fullscreen ? 'flex h-dvh w-full flex-col overflow-hidden bg-white p-3 sm:p-5' : ''}>
-    <div className="mb-3 flex shrink-0 flex-wrap items-center justify-end gap-3">
-      {fullscreen && <span className="text-sm text-slate-600">Press Esc to exit full screen</span>}
-      <button ref={toggle} type="button" onClick={toggleFullscreen} aria-pressed={fullscreen} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+  return <div ref={reader} className={fullscreen ? 'flex h-dvh w-full flex-col overflow-hidden bg-white' : ''}>
+    <div className={fullscreen ? 'flex h-8 shrink-0 items-center justify-end gap-3 border-b border-slate-200 px-2' : 'mb-3 flex shrink-0 flex-wrap items-center justify-end gap-3'}>
+      {fullscreen && <span className="text-sm text-slate-600">Esc to exit</span>}
+      <button ref={toggle} type="button" onClick={toggleFullscreen} aria-pressed={fullscreen} className={`rounded border border-slate-300 bg-white text-sm font-medium text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-700 ${fullscreen ? 'px-2 py-0.5' : 'px-4 py-2'}`}>
         {fullscreen ? 'Exit full screen' : 'Full screen'}
       </button>
     </div>
     {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
-    <div className={fullscreen ? 'min-h-0 flex-1 overflow-auto [&_object]:h-[calc(100dvh-15rem)] [&_object]:min-h-0' : ''}>{children}</div>
+    <div className={fullscreen ? 'min-h-0 flex-1 overflow-auto [&_[data-reader-chrome]]:hidden [&_object]:block [&_object]:h-full [&_object]:min-h-0 [&_object]:rounded-none [&_object]:border-0 [&_article]:min-h-full [&_article]:rounded-none [&_article]:border-0 [&_article]:p-4' : ''}>{children}</div>
   </div>
 }
